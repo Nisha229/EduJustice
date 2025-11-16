@@ -126,55 +126,67 @@ class ApiAiService(private val context: Context) {
     }
 
     suspend fun mentalHealthChat(messages: List<ChatMsg>): Result<ChatMsg> = runCatching {
-        val localAi = com.example.edujusticeai.BuildConfig.LOCALAI_BASE_URL
-        if (localAi.isNotBlank()) {
-            // OpenAI-compatible chat completions
-            val payload = "{" +
-                    "\"model\":\"gpt-3.5-turbo\",\"messages\":[" +
-                    messages.joinToString("", transform = { "{" + "\"role\":\"${it.role}\",\"content\":\"${it.content.replace("\"","\\\"")}\"}" }) +
-                    "]}"
-            val reqBuilder = Request.Builder()
-                .url(localAi.trimEnd('/') + "/v1/chat/completions")
-                .header("Content-Type", "application/json")
-                .post(payload.toRequestBody("application/json".toMediaType()))
-            val localKey = com.example.edujusticeai.BuildConfig.LOCALAI_API_KEY
-            if (localKey.isNotBlank()) {
-                reqBuilder.header("Authorization", "Bearer $localKey")
-            }
-            val req = reqBuilder.build()
-            client.newCall(req).execute().use { resp ->
-                val raw = resp.body?.string() ?: error("Empty body")
-                if (!resp.isSuccessful) error("LocalAI HTTP ${resp.code}: $raw")
-                val obj = json.parseToJsonElement(raw).jsonObject
-                val choices = obj["choices"]?.jsonArray
-                val content = choices?.firstOrNull()?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.content
-                    ?: obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.content
-                    ?: ""
-                ChatMsg("assistant", content)
-            }
-        } else {
-            require(geminiKey.isNotEmpty()) { "{\"error\": \"Authentication error, API token missing/invalid\"}" }
-            val history = buildString {
-                append("You are a friendly mental health counsellor for students. Be empathetic and concise.\n")
-                messages.forEach { append(it.role).append(": ").append(it.content).append('\n') }
-            }
-            val body = Gemini.requestBody(history)
-            val req = Request.Builder()
-                .url(Gemini.url("gemini-1.5-flash"))
-                .header("Content-Type", "application/json")
-                .header("x-goog-api-key", geminiKey)
-                .post(body)
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    if (resp.code == 401 || resp.code == 403) error("{\"error\": \"Authentication error, API token missing/invalid\"}")
-                    val body = resp.body?.string()
-                    error("Gemini HTTP ${resp.code}: ${body ?: ""}")
+        try {
+            val localAi = com.example.edujusticeai.BuildConfig.LOCALAI_BASE_URL
+            if (localAi.isNotBlank()) {
+                // OpenAI-compatible chat completions
+                val payload = "{" +
+                        "\"model\":\"gpt-3.5-turbo\",\"messages\":[" +
+                        messages.joinToString("", transform = { "{" + "\"role\":\"${it.role}\",\"content\":\"${it.content.replace("\"","\\\"")}\"}" }) +
+                        "]}"
+                val reqBuilder = Request.Builder()
+                    .url(localAi.trimEnd('/') + "/v1/chat/completions")
+                    .header("Content-Type", "application/json")
+                    .post(payload.toRequestBody("application/json".toMediaType()))
+                val localKey = com.example.edujusticeai.BuildConfig.LOCALAI_API_KEY
+                if (localKey.isNotBlank()) {
+                    reqBuilder.header("Authorization", "Bearer $localKey")
                 }
-                val text = Gemini.extractText(resp.body?.string() ?: error("Empty"))
-                ChatMsg("assistant", text)
+                val req = reqBuilder.build()
+                client.newCall(req).execute().use { resp ->
+                    val raw = resp.body?.string() ?: error("Empty body")
+                    if (!resp.isSuccessful) error("LocalAI HTTP ${resp.code}: $raw")
+                    val obj = json.parseToJsonElement(raw).jsonObject
+                    val choices = obj["choices"]?.jsonArray
+                    val content = choices?.firstOrNull()?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.content
+                        ?: obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.content
+                        ?: ""
+                    return@runCatching ChatMsg("assistant", content)
+                }
+            } else {
+                require(geminiKey.isNotEmpty()) { "{\"error\": \"Authentication error, API token missing/invalid\"}" }
+                val history = buildString {
+                    append("You are a friendly mental health counsellor for students. Be empathetic and concise.\n")
+                    messages.forEach { append(it.role).append(": ").append(it.content).append('\n') }
+                }
+                val body = Gemini.requestBody(history)
+                val req = Request.Builder()
+                    .url(Gemini.url("gemini-1.5-flash"))
+                    .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", geminiKey)
+                    .post(body)
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        if (resp.code == 401 || resp.code == 403) error("{\"error\": \"Authentication error, API token missing/invalid\"}")
+                        val body = resp.body?.string()
+                        error("Gemini HTTP ${resp.code}: ${body ?: ""}")
+                    }
+                    val text = Gemini.extractText(resp.body?.string() ?: error("Empty"))
+                    return@runCatching ChatMsg("assistant", text)
+                }
             }
+        } catch (e: Exception) {
+            val lastUser = messages.lastOrNull { it.role == "user" }?.content ?: "your message"
+            val friendly = "I’m here for you. I couldn’t reach the AI service right now, but based on what you shared: \n" +
+                "• It’s valid to feel this way. \n" +
+                "• Try a short break, deep breathing, or talk to someone you trust. \n" +
+                "• If this is urgent or about safety, please contact a trusted adult or local helpline. \n\n" +
+                "You said: \"${lastUser.take(200)}\" — would you like practical steps or to just vent?"
+            return@runCatching ChatMsg("assistant", friendly)
         }
+        // Shouldn't reach here, but return generic fallback
+        ChatMsg("assistant", "How can I help you today?")
     }
     suspend fun geoRiskAnalysis(payloadJson: String) = Result.failure<Unit>(NotImplementedError())
 }

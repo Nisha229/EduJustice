@@ -34,7 +34,7 @@ import com.example.edujusticeai.services.ai.ApiImageService
 import com.example.edujusticeai.services.ai.ApiOcrService
 import com.example.edujusticeai.BuildConfig
 import kotlinx.coroutines.launch
-import com.example.edujusticeai.services.FirebaseService
+ 
 
 @Composable
 fun ImageScannerScreen(onBack: () -> Unit) {
@@ -61,12 +61,12 @@ private fun ImageScannerContent(padding: PaddingValues) {
             scope.launch {
                 try {
                     imageUri = uri
-                    // Save a temporary local copy for demo confirmation
+                    // Save a local copy and confirm to user
                     runCatching {
                         val input = ctx.contentResolver.openInputStream(uri)
                         val outFile = java.io.File(ctx.cacheDir, "last_image_${System.currentTimeMillis()}.jpg")
                         input.use { ins -> outFile.outputStream().use { outs -> ins?.copyTo(outs) } }
-                        snack.showSnackbar("Saved locally: ${'$'}{outFile.name}")
+                        snack.showSnackbar("Image saved")
                     }
                     val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     if (bytes == null) { error = "Unable to read image"; return@launch }
@@ -141,45 +141,6 @@ private fun ImageScannerContent(padding: PaddingValues) {
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = {
-                val uri = imageUri
-                if (uri != null) {
-                    scope.launch {
-                        val uid = FirebaseService.currentUser()?.uid
-                        // Upload image first
-                        val up = FirebaseService.uploadImage(uid, uri)
-                        if (up.isSuccess) {
-                            val url = up.getOrNull()
-                            val desc = buildString {
-                                append("Image evidence submitted.")
-                                severity?.let { append("\nSeverity: ").append(it) }
-                                category?.let { append("\nCategory: ").append(it) }
-                                ocrText?.takeIf { !it.isNullOrBlank() }?.let { append("\nOCR: ").append(it.take(200)) }
-                            }
-                            val complaint = com.example.edujusticeai.services.Complaint(
-                                userId = uid,
-                                category = "image_evidence",
-                                description = desc,
-                                imageURL = url,
-                                isAnonymous = false
-                            )
-                            val r = FirebaseService.submitComplaint(complaint)
-                            if (r.isSuccess) {
-                                error = null
-                            } else {
-                                error = r.exceptionOrNull()?.localizedMessage ?: "Submit failed"
-                            }
-                        } else {
-                            error = up.exceptionOrNull()?.localizedMessage ?: "Upload failed"
-                        }
-                    }
-                } else {
-                    error = "Please pick an image first"
-                }
-            }, enabled = imageUri != null) { Text("Submit") }
-        }
         Spacer(Modifier.height(8.dp))
         Text("Use this tool to scan images for evidence and get AI assistance.", color = MaterialTheme.colorScheme.onSurface)
     }
