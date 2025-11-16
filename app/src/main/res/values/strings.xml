@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">EduJustice AI</string>
+    <!-- Placeholder; replaced when google-services.json is present -->
+    <string name="default_web_client_id">REPLACE_WITH_CLIENT_ID</string>
+</resources>

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "50080136098",
+    "project_id": "edujusticeai",
+    "storage_bucket": "edujusticeai.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:50080136098:android:f5788530f8d92c7cfe50fb",
+        "android_client_info": {
+          "package_name": "com.example.edujusticeai"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "50080136098-d5gutje8dl5v0o5oqudmla7dhdn4kora.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.edujusticeai",
+            "certificate_hash": "d57824418ed964d9127e9b25cc029fc8d4085eff"
+          }
+        },
+        {
+          "client_id": "50080136098-hbrjbr8venon1fb3r8vnc15cj31kem4g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKOGP45vwjHH-oMYSd62ncFfW9tKjiQg0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "50080136098-hbrjbr8venon1fb3r8vnc15cj31kem4g.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
